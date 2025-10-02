@@ -10,6 +10,8 @@ typedef Resolver = Node? Function(String name, [String? title]);
 abstract class Node {
   void accept(NodeVisitor visitor);
 
+  Node transform(NodeTransformer transformer);
+
   String get textContent;
 }
 
@@ -55,6 +57,14 @@ class Element implements Node {
   }
 
   @override
+  Node transform(NodeTransformer transformer) {
+    if (children case final children?) {
+      transformer.transformList(children);
+    }
+    return transformer.transformElement(this);
+  }
+
+  @override
   String get textContent {
     final children = this.children;
     return children == null
@@ -71,6 +81,10 @@ class Text implements Node {
 
   @override
   void accept(NodeVisitor visitor) => visitor.visitText(this);
+
+  @override
+  Node transform(NodeTransformer transformer) =>
+      transformer.transformText(this);
 
   @override
   String get textContent => text;
@@ -90,6 +104,9 @@ class UnparsedContent implements Node {
 
   @override
   void accept(NodeVisitor visitor) {}
+
+  @override
+  Node transform(NodeTransformer transformer) => this;
 }
 
 /// Visitor pattern for the AST.
@@ -110,4 +127,26 @@ abstract class NodeVisitor {
   ///
   /// Will not be called if [visitElementBefore] returns `false`.
   void visitElementAfter(Element element);
+}
+
+abstract class NodeTransformer {
+  List<Node> transformList(List<Node> nodes) {
+    for (var i = 0; i < nodes.length; i++) {
+      final node = nodes[i];
+      final result = node.transform(this);
+      if (!identical(result, node)) {
+        nodes[i] = result;
+      }
+    }
+    return nodes;
+  }
+
+  /// Called when a Text node has been reached.
+  Node transformText(Text text) => text;
+
+  /// Called when an Element has been reached, before its children have been
+  /// visited.
+  ///
+  /// Returns `false` to skip its children.
+  Node transformElement(Element element) => element;
 }
